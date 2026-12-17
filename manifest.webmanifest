@@ -1,0 +1,13 @@
+{
+  "name": "AI quota board",
+  "short_name": "Quotas",
+  "description": "Which AI plan quotas are unused, and when they reset.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f7",
+  "theme_color": "#f3f5f7",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

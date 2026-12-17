@@ -1,0 +1,11 @@
+/* The password screen: the app's own tokens and controls (css/app.css), one narrow column. */
+
+.gate {
+  display: grid; gap: 24px;
+  max-width: 360px;
+  padding-top: max(64px, env(safe-area-inset-top));
+}
+.gate .form-grid { grid-template-columns: 1fr; padding: 0; }
+.gate-title { font-size: 24px; line-height: 32px; font-weight: 650; }
+.check { display: flex; align-items: center; gap: 8px; }
+.check input { width: auto; min-height: 0; margin: 0; accent-color: var(--ink); }

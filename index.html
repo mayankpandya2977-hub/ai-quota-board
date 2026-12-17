@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.github.com; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>Quotas</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="gate/gate.css">
+  <script type="module" src="gate/gate.js"></script>
+</head>
+<body>
+  <main class="gate">
+    <h1 class="gate-title">Quotas</h1>
+    <form id="gate" class="form-grid" hidden>
+      <label class="field">
+        <span class="field-label">Password</span>
+        <input type="password" name="password" autocomplete="current-password" required>
+      </label>
+      <label class="check"><input type="checkbox" name="remember" checked> Remember on this device</label>
+      <p class="form-error" id="gate-error" role="alert" hidden></p>
+      <div class="btn-row"><button class="btn" type="submit">Open</button></div>
+    </form>
+    <noscript><p>Turn on JavaScript to open this page.</p></noscript>
+  </main>
+  <div id="locked" hidden data-salt="2r9/2UwpemYQS9ViIpOUDw==" data-iv="ztSOhu6jxE7tp8Mm" data-iterations="600000" data-payload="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"></div>
+</body>
+</html>
