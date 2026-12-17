@@ -39,15 +39,23 @@ export function parsePayload(text) {
 export const siteSettings = ({ owner, repo, branch, token }) => ({ mode: 'github', owner, repo, branch, token, fromSite: true });
 
 /**
- * The password screen may write app settings only where none were saved, or where it wrote them
- * itself (a new token after the old one expired). Settings a person saved in the app are theirs.
+ * The password screen's connection wins over anything saved for the same repo: the board has no
+ * settings screen, and a person's own copy may hold a token regenerated since. Only a working
+ * connection to a different repo, which someone chose on purpose, is kept.
  * @param {string|null} savedText what the app has saved under APP_SETTINGS_KEY
+ * @param {{ owner: string, repo: string }} connect the site's connection
  */
-export function mayReplaceSettings(savedText) {
+export function mayReplaceSettings(savedText, connect) {
   if (savedText === null) return true;
+  let saved;
   try {
-    return JSON.parse(savedText)?.fromSite === true;
+    saved = JSON.parse(savedText);
   } catch {
-    return false;
+    return true; // Unreadable: the app could not use it anyway.
   }
+  if (!saved || typeof saved !== 'object' || saved.fromSite === true) return true;
+  const working = saved.mode === 'github' && Boolean(saved.owner) && Boolean(saved.repo) && Boolean(saved.token);
+  if (!working) return true;
+  const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  return same(saved.owner, connect.owner) && same(saved.repo, connect.repo);
 }

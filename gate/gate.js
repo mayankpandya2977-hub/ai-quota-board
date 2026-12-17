@@ -59,7 +59,7 @@ function writeStore(value) {
 }
 
 /**
- * Hands the site's data connection to the app, never over settings a person saved themselves.
+ * Hands the site's data connection to the app, over any saved copy for the same repo (gate-payload.js).
  * Remembered: kept in this browser. Not remembered: this tab only, and an older remembered copy
  * is removed, so the app doesn't pick up a stale token from it.
  */
@@ -68,7 +68,7 @@ function connectApp(connect, remember) {
   const settings = JSON.stringify(siteSettings(connect));
   try {
     const saved = window.localStorage.getItem(APP_SETTINGS_KEY);
-    if (!mayReplaceSettings(saved)) return;
+    if (!mayReplaceSettings(saved, connect)) return;
     if (remember) {
       window.localStorage.setItem(APP_SETTINGS_KEY, settings);
       return;
