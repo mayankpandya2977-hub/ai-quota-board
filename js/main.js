@@ -26,7 +26,8 @@ const upsert = (list, record) => (list.some((r) => r.id === record.id)
 const tabFromHash = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'now');
 
 function readSettings() {
-  const text = localStorage.getItem(SETTINGS_KEY);
+  // sessionStorage: a data connection the hosted site's password screen gave this tab only.
+  const text = localStorage.getItem(SETTINGS_KEY) ?? sessionStorage.getItem(SETTINGS_KEY);
   if (text === null) return { settings: { mode: 'local' }, warning: null };
   try {
     const parsed = JSON.parse(text);
