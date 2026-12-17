@@ -1,58 +1,25 @@
 /**
- * The board: one sentence naming the account to use next, then one glass pane per plan.
+ * The board: one sentence naming the account to use next, the next resets in time order,
+ * then one glass pane per plan with its activity rings. Tapping a pane opens its details.
  * Read-only. Every number comes from the browser extension's readings.
  */
-import { h } from './dom.js';
+import { h, icon } from './dom.js';
 import { buildAccounts } from './accounts.js';
-import { formatCountdown, formatWhen, formatAgo } from './format.js';
+import { formatAgo, formatWhen } from './format.js';
+import { rings, ringDot } from './ui-rings.js';
+import { upNext } from './up-next.js';
+import { verbFor, countdown, valueText, metaText, exactText, dayAndTime, isOver, pct } from './limit-text.js';
 
-const DATE_ONLY_TYPES = new Set(['billing_cycle', 'expiry', 'balance']);
-const isOver = (s) => s.state === 'ended' || s.state === 'expired';
 const shortDate = (date) => date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-const pct = (value) => `${Math.round(value)}%`;
 
-function verbFor(s) {
-  if (s.state === 'ending') return 'ends';
-  if (s.type === 'expiry' || s.type === 'balance') return 'expires';
-  return 'resets';
-}
-
-const countdown = (s, now) => formatCountdown(s.nextAt.getTime() - now.getTime());
-
-function valueText(s) {
-  if (s.type === 'balance') return s.balance === null ? '—' : `${s.balance} ${s.unit}`;
-  if (isOver(s)) return 'ended';
-  return s.leftPct === null ? '—' : pct(s.leftPct);
-}
-
-function metaText(s, now) {
-  if (isOver(s)) return 'ended';
-  if (s.state === 'idle') return 'full · starts when used';
-  const when = s.nextAt ? `${verbFor(s)} in ${countdown(s, now)}` : null;
-  if (s.leftPct === null && s.type !== 'balance') return ['no reading yet', when].filter(Boolean).join(' · ');
-  return when ?? 'reset time not read yet';
-}
-
-/** A glass tube. The fill is a spectrum fixed to the tube, clipped to what is left. */
-function tube(s, tone) {
-  const fill = h('span', { class: 'tube-fill' });
-  // Set through the CSSOM: the page's CSP refuses inline style attributes.
-  fill.style.setProperty('--pct', String(Math.max(0, Math.min(100, s.leftPct ?? 0))));
-  return h('span', { class: 'tube', 'data-tone': tone, 'aria-hidden': 'true' }, fill);
-}
-
-function limitRow(row, now) {
+function limitRow(row, index, now) {
   const s = row.status;
-  const tone = s.leftPct === null || isOver(s) ? 'empty' : row.group === 'useSoon' ? 'vivid' : 'pearl';
-  const exact = s.nextAt
-    ? `${verbFor(s)} ${formatWhen(s.nextAt, now, { dateOnly: DATE_ONLY_TYPES.has(s.type) })}`
-    : null;
   return h('li', { class: 'limit' },
     h('p', { class: 'limit-line' },
+      ringDot(index),
       h('span', { class: 'limit-name' }, s.label),
-      h('span', { class: 'limit-meta', title: exact }, metaText(s, now)),
       h('span', { class: 'limit-value' }, valueText(s))),
-    s.type !== 'balance' && tube(s, tone));
+    h('p', { class: 'limit-meta', title: exactText(s, now) }, metaText(s, now)));
 }
 
 function renewalNote(renewal) {
@@ -63,23 +30,47 @@ function renewalNote(renewal) {
   return h('span', null, `Renews ${shortDate(s.nextAt)}`);
 }
 
-function pane(account, now, { lead = false } = {}) {
+function pane(account, now, { lead = false, onOpen, draw = false }) {
   const headingId = `acct-${account.id}`;
   const read = account.lastReadingAt
     ? h('span', { title: formatWhen(account.lastReadingAt, now) }, `Read ${formatAgo(account.lastReadingAt, now)}`)
     : h('span', null, 'Waiting for its first reading');
-  return h('li', null, h('article', { class: 'pane', 'data-lead': lead ? 'true' : null, 'aria-labelledby': headingId },
+  return h('li', null, h('article', { class: 'pane pane-account', 'data-lead': lead ? 'true' : null, 'aria-labelledby': headingId },
     h('header', { class: 'pane-head' },
-      h('h2', { id: headingId, class: 'pane-name' }, account.name),
-      h('p', { class: 'pane-plan' }, account.plan)),
+      h('h3', { id: headingId, class: 'pane-name' },
+        h('button', { type: 'button', class: 'pane-open', 'aria-haspopup': 'dialog', onclick: () => onOpen(account) }, account.name)),
+      h('p', { class: 'pane-plan' }, account.plan, icon('chevron'))),
     h('p', { class: 'pane-email' }, account.email),
-    account.limits.length > 0 && h('ul', { class: 'limits' }, account.limits.map((row) => limitRow(row, now))),
+    account.limits.length > 0 && h('div', { class: 'pane-body' },
+      rings(account.limits, { draw }),
+      h('ul', { class: 'limits' }, account.limits.map((row, i) => limitRow(row, i, now)))),
     h('footer', { class: 'pane-foot' }, read, renewalNote(account.renewal))));
+}
+
+function timelineRow(item, now, onOpen) {
+  const { day, time } = dayAndTime(item.at, now);
+  const s = item.limit.status;
+  return h('li', null, h('button', { type: 'button', class: 'timeline-row', 'aria-haspopup': 'dialog', onclick: () => onOpen(item.account) },
+    h('span', { class: 'timeline-when' }, h('span', { class: 'timeline-day' }, day), h('span', { class: 'timeline-time' }, time)),
+    ringDot(item.index),
+    h('span', { class: 'timeline-what' },
+      h('span', { class: 'timeline-name' }, item.account.name),
+      // Up next is a list of resets: only an ending or an expiry needs saying.
+      h('span', { class: 'timeline-label' }, verbFor(s) === 'resets' ? s.label : `${s.label} ${verbFor(s)}`)),
+    h('span', { class: 'timeline-in' }, `in ${countdown(s, now)}`)));
+}
+
+function upNextSection(accounts, now, onOpen) {
+  const items = upNext(accounts, now);
+  if (items.length === 0) return null;
+  return h('section', { class: 'pane upnext', 'aria-labelledby': 'upnext-title' },
+    h('h2', { id: 'upnext-title', class: 'upnext-title' }, 'Up next'),
+    h('ol', { class: 'timeline' }, items.map((item) => timelineRow(item, now, onOpen))));
 }
 
 function hero(title, line) {
   return h('section', { class: 'hero', 'aria-labelledby': 'hero-title' },
-    h('h1', { id: 'hero-title' }, title),
+    h('h2', { id: 'hero-title', class: 'hero-text' }, title),
     line && h('p', { class: 'hero-line' }, line));
 }
 
@@ -97,16 +88,17 @@ function quietHero(next, now) {
   return hero('Nothing needs using right now', line);
 }
 
-/** @param {string} title @param {string} line @returns {HTMLElement} a sentence with no panes under it */
+/** @param {string} title @param {string|null} line @returns {HTMLElement} a sentence with no panes under it */
 export function renderNotice(title, line) {
   return hero(title, line);
 }
 
 /**
- * @param {{ data: object, now: Date }} input
+ * @param {{ data: object, now: Date, onOpen?: (account: object) => void, draw?: boolean }} input
+ *   onOpen: a pane or an Up next row was tapped; draw: sweep the rings in (first showing only)
  * @returns {HTMLElement}
  */
-export function renderBoard({ data, now }) {
+export function renderBoard({ data, now, onOpen = () => {}, draw = false }) {
   const { accounts, ended, lead, next } = buildAccounts(data, now);
   if (accounts.length === 0 && ended.length === 0) {
     return hero('No accounts yet',
@@ -114,9 +106,12 @@ export function renderBoard({ data, now }) {
   }
   return h('div', { class: 'board' },
     lead ? leadHero(lead, now) : quietHero(next, now),
-    accounts.length > 0 && h('ul', { class: 'panes', 'aria-label': 'Accounts, the one to use next first' },
-      accounts.map((account, i) => pane(account, now, { lead: Boolean(lead) && i === 0 }))),
+    upNextSection(accounts, now, onOpen),
+    accounts.length > 0 && h('h2', { class: 'section-title', id: 'accounts-title' },
+      'Accounts', h('span', { class: 'section-count' }, String(accounts.length))),
+    accounts.length > 0 && h('ul', { class: 'panes', 'aria-labelledby': 'accounts-title' },
+      accounts.map((account, i) => pane(account, now, { lead: Boolean(lead) && i === 0, onOpen, draw }))),
     ended.length > 0 && h('details', { class: 'ended' },
       h('summary', null, `Ended (${ended.length})`),
-      h('ul', { class: 'panes' }, ended.map((account) => pane(account, now)))));
+      h('ul', { class: 'panes' }, ended.map((account) => pane(account, now, { onOpen })))));
 }

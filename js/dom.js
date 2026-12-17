@@ -12,6 +12,11 @@ const ICON_PATHS = Object.freeze({
     'M5.46 5.46l1.41 1.41', 'M17.13 17.13l1.41 1.41', 'M5.46 18.54l1.41-1.41', 'M17.13 6.87l1.41-1.41'],
   moon: ['M19.5 14.6A7.75 7.75 0 0 1 9.4 4.5a7.75 7.75 0 1 0 10.1 10.1z'],
   auto: ['M12 3.75a8.25 8.25 0 1 0 0 16.5a8.25 8.25 0 1 0 0-16.5', 'M12 3.75v16.5', 'M12 8.5h4.5', 'M12 12h6', 'M12 15.5h4.5'],
+  settings: ['M4 7.5h9', 'M17.5 7.5H20', 'M15.25 5.25a2.25 2.25 0 1 0 0 4.5a2.25 2.25 0 1 0 0-4.5',
+    'M4 16.5h2.5', 'M11 16.5h9', 'M8.75 14.25a2.25 2.25 0 1 0 0 4.5a2.25 2.25 0 1 0 0-4.5'],
+  close: ['M7 7l10 10', 'M17 7L7 17'],
+  chevron: ['M9.5 6.5L15 12l-5.5 5.5'],
+  check: ['M5.5 12.5l4 4L18.5 7.5'],
 });
 let toastTimer = null;
 
@@ -53,6 +58,20 @@ export function icon(name) {
     svg.append(path);
   }
   return svg;
+}
+
+/**
+ * An SVG element: svgEl('circle', { cx: 10, r: 4 }). Attributes only, never markup.
+ * @param {string} tag @param {Record<string, string|number|null|undefined>} [attrs] @param {...Node} children
+ * @returns {SVGElement}
+ */
+export function svgEl(tag, attrs = {}, ...children) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [key, val] of Object.entries(attrs)) {
+    if (val !== undefined && val !== null) el.setAttribute(key, String(val));
+  }
+  for (const child of children.flat(Infinity)) if (child) el.append(child);
+  return el;
 }
 
 /** A labelled form field: label text, the control, then an optional hint. */

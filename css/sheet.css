@@ -1,0 +1,275 @@
+/*
+ * The bottom sheet (js/ui-sheet.js) and what goes in it: an account's details and Settings.
+ * Thicker glass than the panes, so text stays crisp over the board behind. It rises on a
+ * spring, follows a drag of its handle, and on wide screens floats as a centred card.
+ */
+
+html:has(.sheet[open]) { overflow: hidden; }
+
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - max(28px, var(--safe-top)));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 30px 30px 0 0;
+  color: var(--ink);
+  background: var(--sheet);
+  box-shadow: inset 0 1px 0 var(--specular), 0 -20px 60px -26px rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(44px) saturate(180%);
+  -webkit-backdrop-filter: blur(44px) saturate(180%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  translate: 0 100%;
+  transition: translate 560ms var(--spring), display 560ms allow-discrete, overlay 560ms allow-discrete;
+}
+.sheet[open] { translate: 0 var(--drag, 0px); }
+@starting-style { .sheet[open] { translate: 0 100%; } }
+.sheet[data-dragging] { transition: none; }
+/* ::backdrop does not inherit the page's custom properties in every browser: plain colours. */
+.sheet::backdrop {
+  background: rgb(10 12 26 / 0.34);
+  opacity: 0;
+  transition: opacity 320ms ease-out, display 320ms allow-discrete, overlay 320ms allow-discrete;
+}
+.sheet[open]::backdrop { opacity: 1; }
+@starting-style { .sheet[open]::backdrop { opacity: 0; } }
+
+.sheet-grabber { display: grid; place-items: center; height: 22px; touch-action: none; cursor: grab; }
+.sheet-grabber::before { content: ""; width: 38px; height: 5px; border-radius: 3px; background: var(--hairline-strong); }
+.sheet-body {
+  width: 100%;
+  max-width: 36rem;
+  margin-inline: auto;
+  padding: 0 20px max(30px, var(--safe-bottom));
+}
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0 6px;
+  touch-action: none;
+}
+.sheet-heading { min-width: 0; }
+.sheet-title, .sheet-subtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-title { font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.022em; }
+.sheet-subtitle { margin-top: 3px; font-size: 13.5px; color: var(--muted); }
+.orb-small { flex: none; width: 34px; height: 34px; box-shadow: inset 0 0 0 1px var(--hairline); }
+.orb-small .icon { width: 16px; height: 16px; }
+.sheet-done {
+  flex: none;
+  min-height: 36px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--button);
+  color: var(--button-ink);
+  font-size: 15px;
+  font-weight: 600;
+  transition: transform 160ms var(--ease-out);
+}
+.sheet-done:active { transform: scale(0.96); }
+.sheet-done:focus-visible { border-radius: 999px; }
+
+/* ---------- Grouped lists ---------- */
+
+.group-title { margin: 26px 0 8px 4px; padding: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.group {
+  border-radius: 18px;
+  background: var(--group);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  overflow: hidden;
+}
+.group-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px; }
+.group-row + .group-row { border-top: 1px solid var(--hairline); }
+.row-main { flex: 1; min-width: 0; }
+.row-title { font-size: 15px; font-weight: 500; }
+.row-sub { margin-top: 1px; font-size: 13px; color: var(--muted); }
+.row-value { flex: none; font-size: 21px; font-weight: 650; letter-spacing: -0.016em; }
+.row-unit { font-size: 13px; font-weight: 500; color: var(--muted); }
+.row-value-text {
+  min-width: 0;
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--muted);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-button {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  transition: background-color 160ms var(--ease-out);
+}
+.row-button:hover { background: var(--well); }
+.row-button:focus-visible { outline-offset: -3px; border-radius: 0; }
+.row-danger { color: var(--danger); font-weight: 600; }
+
+/* ---------- An account's details ---------- */
+
+.detail-rings { display: grid; place-items: center; padding: 18px 0 6px; }
+.detail > .group { margin-top: 18px; }
+.detail-charts { display: grid; gap: 20px; padding: 16px 16px 12px; }
+.detail-chart-name { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+.detail-foot { margin-top: 20px; font-size: 12.5px; color: var(--muted); text-align: center; text-wrap: balance; }
+
+.chart { margin: 0; }
+.chart-plot { position: relative; height: 120px; padding-right: 40px; }
+.chart-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart-grid { stroke: var(--hairline-strong); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
+.chart-daymark { stroke: var(--hairline); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart-line { fill: none; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.chart-line-1 { stroke: url(#chart-g1); }
+.chart-line-2 { stroke: url(#chart-g2); }
+.chart-line-3 { stroke: url(#chart-g3); }
+.chart-area-1 { fill: url(#area-g1); }
+.chart-area-2 { fill: url(#area-g2); }
+.chart-area-3 { fill: url(#area-g3); }
+.chart-tick { position: absolute; top: calc(var(--y) * 1%); right: 0; translate: 0 -50%; font-size: 11px; color: var(--muted); }
+.chart-days { position: relative; height: 18px; margin: 6px 40px 0 0; }
+.chart-day { position: absolute; left: calc(var(--x) * 1%); translate: -50% 0; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.chart-empty { padding: 20px 0; font-size: 13px; color: var(--muted); text-align: center; }
+
+/* ---------- Settings ---------- */
+
+.settings-form { display: grid; }
+.settings-group { min-width: 0; margin: 26px 0 0; padding: 0; border: 0; }
+.settings-form > .settings-group:first-child { margin-top: 14px; }
+/* A legend ignores top margin inside its fieldset: the fieldset carries the space instead. */
+.settings-group > .group-title { margin-top: 0; }
+.segment input, .swatch-option input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* Appearance: a segmented control whose thumb slides to the choice. */
+.segmented {
+  --seg: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--group);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.segmented[data-index="1"] { --seg: 1; }
+.segmented[data-index="2"] { --seg: 2; }
+.segmented::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
+  border-radius: 12px;
+  background: var(--glass-solid);
+  box-shadow: 0 8px 18px -8px rgb(0 0 0 / 0.3), inset 0 0 0 1px var(--hairline);
+  translate: calc(var(--seg) * 100%) 0;
+  transition: translate 480ms var(--spring);
+}
+.segment {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 4px 9px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 200ms var(--ease-out);
+}
+.segment:has(input:checked) { color: var(--ink); font-weight: 600; }
+.segment:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.segment .icon { width: 18px; height: 18px; }
+
+/* Style: four glass orbs, each showing its own five hues. */
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 18px 8px 14px;
+  border-radius: 18px;
+  background: var(--group);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.swatch-option { position: relative; display: grid; justify-items: center; gap: 9px; cursor: pointer; }
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.6), transparent 46%),
+    conic-gradient(from 210deg, var(--s1), var(--s2), var(--s3), var(--s4), var(--s5), var(--s1));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35), 0 10px 22px -12px rgb(0 0 0 / 0.45);
+  transition: transform 320ms var(--spring), box-shadow 220ms var(--ease-out);
+}
+.swatch .icon {
+  width: 22px;
+  height: 22px;
+  stroke: #fff;
+  stroke-width: 2.4;
+  opacity: 0;
+  scale: 0.6;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
+  transition: opacity 200ms var(--ease-out), scale 360ms var(--spring);
+}
+.swatch-option:has(input:checked) .swatch {
+  box-shadow: 0 0 0 3px var(--ground), 0 0 0 5px var(--ink), 0 10px 22px -12px rgb(0 0 0 / 0.45);
+}
+.swatch-option:has(input:checked) .swatch .icon { opacity: 1; scale: 1; }
+.swatch-option:active .swatch { transform: scale(0.93); }
+.swatch-option:has(input:focus-visible) .swatch { outline: 2px solid var(--focus); outline-offset: 6px; }
+.swatch-name { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.swatch-option:has(input:checked) .swatch-name { color: var(--ink); font-weight: 600; }
+
+.settings-foot { margin-top: 22px; font-size: 12.5px; color: var(--muted); text-align: center; text-wrap: balance; }
+
+/* ---------- Wide screens: a centred card that rises and fades ---------- */
+
+@media (min-width: 700px) {
+  .sheet {
+    inset: 0;
+    width: min(34rem, calc(100% - 48px));
+    height: fit-content;
+    max-height: min(88dvh, 900px);
+    margin: auto;
+    border-radius: 30px;
+    opacity: 0;
+    translate: 0 36px;
+    box-shadow: inset 0 1px 0 var(--specular), 0 40px 90px -30px rgb(0 0 0 / 0.5);
+    transition: translate 520ms var(--spring), opacity 240ms var(--ease-out), display 520ms allow-discrete, overlay 520ms allow-discrete;
+  }
+  .sheet[open] { opacity: 1; translate: 0 0; }
+  @starting-style { .sheet[open] { opacity: 0; translate: 0 36px; } }
+  .sheet-grabber { height: 14px; cursor: default; }
+  .sheet-grabber::before { display: none; }
+}
+
+/* ---------- Fallbacks ---------- */
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sheet { background: var(--glass-solid); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet { transition: opacity 160ms linear, display 160ms allow-discrete, overlay 160ms allow-discrete; }
+  .segmented::before, .swatch, .swatch .icon, .segment { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .sheet { border: 1px solid CanvasText; }
+  .segment:has(input:checked), .swatch-option:has(input:checked) .swatch-name { outline: 2px solid Highlight; }
+  .chart-line { stroke: CanvasText; }
+}

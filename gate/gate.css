@@ -4,7 +4,7 @@
   display: grid;
   gap: 20px;
   max-width: 400px;
-  padding-top: max(14vh, env(safe-area-inset-top));
+  padding-top: max(14vh, var(--safe-top));
 }
 .gate-title { font-size: 30px; line-height: 1.16; font-weight: 300; letter-spacing: -0.025em; }
 .gate .form-grid {

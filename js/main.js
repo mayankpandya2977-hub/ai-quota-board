@@ -1,5 +1,6 @@
 /**
- * App wiring: the saved connection, loading the team repo on a timer, and rendering the board.
+ * App wiring: the saved connection, loading the team repo on a timer, the large title, pull to
+ * refresh, and the two sheets (an account's details, Settings).
  * The board only reads: readings, accounts and plans all arrive from the browser extension.
  */
 import { GitHubStore, emptyData } from './stores.js';
@@ -7,15 +8,16 @@ import { formatAgo } from './format.js';
 import { h, icon, showToast } from './dom.js';
 import { renderBoard, renderNotice } from './ui-board.js';
 import { renderSource, isConnected } from './ui-source.js';
+import { openSheet, isSheetOpen } from './ui-sheet.js';
+import { renderDetail } from './ui-detail.js';
+import { renderSettings } from './ui-settings.js';
+import { readAppearance, applyAppearance, saveAppearance, followDevice } from './appearance.js';
+import { attachPullToRefresh } from './pull-refresh.js';
+import { watchLargeTitle } from './ui-nav.js';
 
 const SETTINGS_KEY = 'aiut:settings:v1';
 /** The hosted site's remembered password key (gate/gate.js KEY_STORE). */
 const GATE_KEY = 'aiut:gate:v1';
-const THEME_KEY = 'aiut:theme:v1';
-const THEMES = Object.freeze(['auto', 'light', 'night']);
-const THEME_NAMES = Object.freeze({ auto: 'Match device', light: 'Light', night: 'Night' });
-const THEME_ICONS = Object.freeze({ auto: 'auto', light: 'sun', night: 'moon' });
-const THEME_COLORS = Object.freeze({ light: '#eef0f6', night: '#07080c' }); // must match --ground in css/app.css
 const TICK_MS = 60 * 1000;
 /** The extension reads every 30 minutes, so a fresh look every 5 is plenty. */
 const RELOAD_MS = 5 * 60 * 1000;
@@ -47,27 +49,10 @@ function makeStore(settings) {
   }
 }
 
-function readTheme() {
-  const saved = localStorage.getItem(THEME_KEY);
-  return THEMES.includes(saved) ? saved : 'auto';
-}
-
-/** Light, night, or follow the device. js/theme.js applies the saved choice before first paint. */
-function applyTheme(theme) {
-  if (theme === 'auto') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = theme;
-  // Each meta keeps its own media query; with "auto" each shows its own scheme's colour.
-  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
-    const metaIsDark = (meta.getAttribute('media') ?? '').includes('dark');
-    const night = theme === 'night' || (theme === 'auto' && metaIsDark);
-    meta.setAttribute('content', night ? THEME_COLORS.night : THEME_COLORS.light);
-  }
-}
-
 const boot = readSettings();
 const bootStore = makeStore(boot.settings);
 let state = Object.freeze({
-  settings: boot.settings, store: bootStore.store, theme: readTheme(),
+  settings: boot.settings, store: bootStore.store, appearance: readAppearance(),
   data: emptyData(), warnings: [], error: null, loading: false, loadedAt: null,
 });
 
@@ -131,12 +116,27 @@ const actions = Object.freeze({
   },
 });
 
-function cycleTheme() {
-  const theme = THEMES[(THEMES.indexOf(state.theme) + 1) % THEMES.length];
-  if (theme === 'auto') localStorage.removeItem(THEME_KEY);
-  else localStorage.setItem(THEME_KEY, theme);
-  applyTheme(theme);
-  setState({ theme });
+function setAppearance(appearance) {
+  saveAppearance(appearance);
+  applyAppearance(appearance);
+  setState({ appearance });
+}
+
+function openDetail(account) {
+  openSheet({
+    label: `${account.name}, details`,
+    content: renderDetail({ account, events: state.data.events, now: new Date() }),
+  });
+}
+
+function openSettings() {
+  openSheet({
+    label: 'Settings',
+    content: renderSettings({
+      appearance: state.appearance, settings: state.settings, connected: Boolean(state.store),
+      onAppearance: setAppearance, onForget: actions.forget,
+    }),
+  });
 }
 
 function syncText() {
@@ -159,24 +159,24 @@ function banners(now) {
   ].filter(Boolean);
 }
 
+/** The rings sweep in once, when the board first shows; the minute ticks after that stay still. */
+let ringsDrawn = false;
+
 function view(now) {
   if (!state.store) {
     return renderNotice('Connect your team’s data',
       'Point the board at the GitHub repo the Quotas extension writes to. On the shared site, the password does this for you.');
   }
   if (state.loadedAt === null) return renderNotice(state.error ? 'The board could not load' : 'Loading the board…', null);
-  return renderBoard({ data: state.data, now });
+  const draw = !ringsDrawn;
+  ringsDrawn = true;
+  return renderBoard({ data: state.data, now, onOpen: openDetail, draw });
 }
 
 function render() {
   const reload = document.getElementById('reload');
   reload.hidden = !state.store;
   reload.setAttribute('aria-busy', state.loading ? 'true' : 'false');
-  const themeButton = document.getElementById('theme');
-  const nextTheme = THEMES[(THEMES.indexOf(state.theme) + 1) % THEMES.length];
-  themeButton.replaceChildren(icon(THEME_ICONS[state.theme]));
-  themeButton.setAttribute('aria-label', `Theme: ${THEME_NAMES[state.theme]}. Switch to ${THEME_NAMES[nextTheme]}.`);
-  themeButton.title = `Theme: ${THEME_NAMES[state.theme]}`;
   document.getElementById('sync').textContent = syncText();
   const now = new Date();
   boardSlot.replaceChildren(...banners(now), view(now));
@@ -184,27 +184,32 @@ function render() {
 }
 
 /**
- * The board re-renders every minute; the Data pane must not, or a half-typed connection,
- * its focus and its open/closed state would be wiped. It is rebuilt only when settings change.
+ * The board re-renders every minute; the connect form must not, or a half-typed connection
+ * and its focus would be wiped. It shows only while not connected, and is rebuilt only when
+ * settings change. Once connected, the connection lives in Settings.
  */
-const boardSlot = h('div', { class: 'board-slot' });
-let sourcePane = null;
+const boardSlot = document.getElementById('board');
+const sourceSlot = document.getElementById('source');
 let sourceSettings = null;
 
 function renderSourceOnce() {
-  if (sourcePane && sourceSettings === state.settings) return;
-  const next = renderSource({ settings: state.settings, actions });
-  if (sourcePane) sourcePane.replaceWith(next);
-  else document.getElementById('main').replaceChildren(boardSlot, next);
-  sourcePane = next;
+  if (sourceSettings === state.settings) return;
   sourceSettings = state.settings;
+  sourceSlot.replaceChildren(...(state.store ? [] : [renderSource({ settings: state.settings, actions })]));
 }
 
 const reloadButton = document.getElementById('reload');
 reloadButton.append(icon('refresh'));
 reloadButton.addEventListener('click', requestLoad);
-document.getElementById('theme').addEventListener('click', cycleTheme);
-applyTheme(state.theme);
+const settingsButton = document.getElementById('settings');
+settingsButton.append(icon('settings'));
+settingsButton.addEventListener('click', openSettings);
+applyAppearance(state.appearance);
+followDevice(() => state.appearance.theme);
+watchLargeTitle(document.getElementById('large-title'), document.getElementById('nav'));
+const pullIndicator = document.getElementById('ptr');
+pullIndicator.append(icon('refresh'));
+attachPullToRefresh({ indicator: pullIndicator, onRefresh: () => load(), isBlocked: () => isSheetOpen() || !state.store });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (state.store && isStale(2 * TICK_MS)) requestLoad();
