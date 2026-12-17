@@ -76,7 +76,7 @@ function connectApp(connect, remember) {
     window.localStorage.removeItem(APP_SETTINGS_KEY);
     window.sessionStorage.setItem(APP_SETTINGS_KEY, settings);
   } catch {
-    // Storage blocked: the app opens on this device's data, and Settings can still connect GitHub.
+    // Storage blocked: the board opens not connected, and its Data pane can still connect GitHub.
   }
 }
 

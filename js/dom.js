@@ -7,8 +7,11 @@ const TOAST_MS = { info: 3500, error: 9000 };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Icon outlines on a 24px grid, drawn with one 2px stroke so they match. */
 const ICON_PATHS = Object.freeze({
-  close: ['M6 6l12 12', 'M18 6L6 18'],
-  plus: ['M12 5v14', 'M5 12h14'],
+  refresh: ['M19.5 12a7.5 7.5 0 1 1-2.2-5.3', 'M19.5 4.5v4.2h-4.2'],
+  sun: ['M12 8.25a3.75 3.75 0 1 0 0 7.5a3.75 3.75 0 1 0 0-7.5', 'M12 2.75v2', 'M12 19.25v2', 'M2.75 12h2', 'M19.25 12h2',
+    'M5.46 5.46l1.41 1.41', 'M17.13 17.13l1.41 1.41', 'M5.46 18.54l1.41-1.41', 'M17.13 6.87l1.41-1.41'],
+  moon: ['M19.5 14.6A7.75 7.75 0 0 1 9.4 4.5a7.75 7.75 0 1 0 10.1 10.1z'],
+  auto: ['M12 3.75a8.25 8.25 0 1 0 0 16.5a8.25 8.25 0 1 0 0-16.5', 'M12 3.75v16.5', 'M12 8.5h4.5', 'M12 12h6', 'M12 15.5h4.5'],
 });
 let toastTimer = null;
 
@@ -69,14 +72,4 @@ export function showToast(message, tone = 'info') {
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, TOAST_MS[tone] ?? TOAST_MS.info);
-}
-
-/** Save a value as a .json file through the browser's normal download. */
-export function downloadJson(filename, value) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
-  const link = h('a', { href: url, download: filename });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

@@ -15,5 +15,5 @@
   document.documentElement.setAttribute('data-theme', saved);
   // A saved choice beats the device setting, so both browser-bar colours follow it.
   var metas = document.querySelectorAll('meta[name="theme-color"]');
-  for (var i = 0; i < metas.length; i += 1) metas[i].setAttribute('content', saved === 'night' ? '#171819' : '#f3f5f7');
+  for (var i = 0; i < metas.length; i += 1) metas[i].setAttribute('content', saved === 'night' ? '#07080c' : '#eef0f6');
 }());
